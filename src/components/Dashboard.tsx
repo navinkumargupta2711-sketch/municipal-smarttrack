@@ -35,37 +35,64 @@ export const Dashboard: React.FC<DashboardProps> = ({
   onNavigate
 }) => {
   const { user, t, selectedDepartment } = useAuth();
-  const [stats, setStats] = useState<DashboardStats | null>(null);
-  const [loading, setLoading] = useState(true);
+  
+const [stats, setStats] = useState<DashboardStats | null>(null);
+const [loading, setLoading] = useState(true);
+const [error, setError] = useState<string | null>(null);
 
-  const fetchStats = async () => {
-    try {
-      const data = await api.getDashboardStats();
-      setStats(data);
-    } catch (err) {
-      console.error('Error fetching dashboard stats:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchStats();
-    const interval = setInterval(fetchStats, 10000);
-    return () => clearInterval(interval);
-  }, [user, selectedDepartment]);
-
-  if (loading || !stats) {
-    return (
-      <div className="flex items-center justify-center min-h-[50vh]">
-        <div className="flex items-center gap-3 text-slate-500 text-sm">
-          <div className="w-5 h-5 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
-          <span>Synchronizing Municipal SmartTrack database...</span>
-        </div>
-      </div>
+const fetchStats = async () => {
+  try {
+    setError(null);
+    const data = await api.getDashboardStats();
+    setStats(data);
+  } catch (err) {
+    console.error('Error fetching dashboard stats:', err);
+    setError(
+      err instanceof Error ? err.message : 'Unable to load dashboard data.'
     );
+  } finally {
+    setLoading(false);
   }
+};
 
+useEffect(() => {
+  fetchStats();
+  const interval = setInterval(fetchStats, 10000);
+  return () => clearInterval(interval);
+}, [user, selectedDepartment]);
+
+if (loading) {
+  return (
+    <div className="flex items-center justify-center min-h-[50vh]">
+      <div className="flex items-center gap-3 text-slate-500 text-sm">
+        <div className="w-5 h-5 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
+        <span>Loading Municipal SmartTrack dashboard...</span>
+      </div>
+    </div>
+  );
+}
+
+if (error || !stats) {
+  return (
+    <div className="min-h-[50vh] flex flex-col items-center justify-center gap-4 p-6 text-center">
+      <h2 className="text-xl font-bold text-slate-800">
+        Dashboard data could not be loaded
+      </h2>
+      <p className="text-sm text-red-600 break-words">
+        {error || 'No dashboard data received from the server.'}
+      </p>
+      <button
+        onClick={() => {
+          setLoading(true);
+          fetchStats();
+        }}
+        className="bg-blue-600 hover:bg-blue-700 text-white px-5 py-2 rounded-lg"
+      >
+        Retry
+      </button>
+    </div>
+  );
+}
   const { kpis, statusCounts, departmentPendingChart, priorityAlerts, upcomingDeadlines, recentActivities } = stats;
 
   // Pie chart calculation
