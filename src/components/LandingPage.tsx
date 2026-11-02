@@ -122,11 +122,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp, onOpenQRSc
             </div>
           </div>
 
-          {/* 1-Click Role Login Persona Cards (For SIH Judges & Evaluators) */}
+          {/* 1-Click Role Login Persona Cards (For SFIC Judges & Evaluators) */}
           <div className="mt-12 pt-8 border-t border-blue-800/60">
             <div className="text-center mb-6">
               <span className="text-xs uppercase tracking-wider text-blue-300 font-bold">
-                1-Click Role-Based Demo Accounts (SIH Evaluation Portal)
+                1-Click Role-Based Demo Accounts (SFIC Evaluation Portal)
               </span>
               <p className="text-xs text-slate-300 mt-1">
                 Select any verified demo municipal role to test role permissions, department boundaries, and approval stages:
@@ -338,7 +338,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp, onOpenQRSc
           </div>
 
           <div className="text-center md:text-right space-y-1 text-slate-400">
-            <div>Smart India Hackathon (SIH) Prototype Submission</div>
+            <div>Seva First Innovation Challenge (SFIC) Prototype Submission</div>
             <div className="text-amber-300 font-mono">Problem Statement: PS000020</div>
             <div>All simulated municipal records strictly for academic and demonstration purposes.</div>
           </div>
