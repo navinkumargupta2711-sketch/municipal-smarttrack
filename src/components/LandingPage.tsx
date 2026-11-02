@@ -82,7 +82,22 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp, onOpenQRSc
       </div>
 
       {/* Hero Section */}
-      <div className="bg-gradient-to-b from-[#0B2545] via-[#134074] to-[#0B2545] text-white py-14 px-4 relative overflow-hidden">
+      {/* Main Navigation Bar */}
+<nav className="sticky top-0 z-50 bg-white border-b border-slate-200 shadow-sm">
+  <div className="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+    <a href="#home" className="font-bold text-[#0B2545] text-lg">
+      Municipal SmartTrack
+    </a>
+
+    <div className="flex flex-wrap items-center gap-4 text-sm font-medium">
+      <a href="#home" className="text-slate-600 hover:text-blue-700">Home</a>
+      <a href="#features" className="text-slate-600 hover:text-blue-700">Features</a>
+      <a href="#workflow" className="text-slate-600 hover:text-blue-700">Workflow</a>
+      <a href="#about" className="text-slate-600 hover:text-blue-700">About</a>
+    </div>
+  </div>
+</nav>
+      <div id="home" className="bg-gradient-to-b from-[#0B2545] via-[#134074] to-[#0B2545] text-white py-14 px-4 relative overflow-hidden">
         {/* Subtle geometric grid background */}
         <div className="absolute inset-0 opacity-10 bg-[radial-gradient(#93c5fd_1px,transparent_1px)] [background-size:16px_16px] pointer-events-none" />
 
@@ -121,7 +136,33 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp, onOpenQRSc
 
             </div>
           </div>
+{/* Prototype Transparency / Trust Block */}
+<div id="about" className="mt-8 rounded-2xl border border-amber-300/30 bg-amber-400/10 p-5 sm:p-6 scroll-mt-20">
+  <div className="flex items-start gap-3">
+    <div className="w-10 h-10 shrink-0 rounded-lg bg-amber-400/15 flex items-center justify-center">
+      <Shield className="w-5 h-5 text-amber-300" />
+    </div>
 
+    <div>
+      <h3 className="text-base font-bold text-white">
+        About This Prototype
+      </h3>
+
+      <p className="text-sm text-blue-100 leading-relaxed mt-2">
+        Municipal SmartTrack is an academic prototype developed
+        to demonstrate predictive municipal file tracking and
+        approval management workflows.
+      </p>
+
+      <p className="text-sm text-amber-200 leading-relaxed mt-2">
+        All records and workflow data displayed are simulated
+        for academic and demonstration purposes. This platform
+        is not an official Ahmedabad Municipal Corporation
+        service and does not display live AMC records.
+      </p>
+    </div>
+  </div>
+</div>
           {/* 1-Click Role Login Persona Cards (For SFIC Judges & Evaluators) */}
           <div className="mt-12 pt-8 border-t border-blue-800/60">
             <div className="text-center mb-6">
@@ -215,9 +256,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp, onOpenQRSc
           </div>
         </div>
       </div>
-
       {/* Core Innovation Highlights (PS000020 Focus) */}
-      <div className="py-12 px-4 max-w-6xl mx-auto w-full">
+      <div id = "features" className="py-12 px-4 max-w-6xl mx-auto w-full scroll-mt-20">
         <div className="text-center max-w-2xl mx-auto mb-10">
           <span className="text-xs font-bold uppercase tracking-wider text-blue-700">
             Smart India Hackathon Feature Architecture
@@ -279,7 +319,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp, onOpenQRSc
       </div>
 
       {/* 5-Stage Municipal Workflow */}
-      <div className="bg-slate-100 py-12 px-4 border-y border-slate-200">
+      <div id="workflow" className="bg-slate-100 py-12 px-4 border-y border-slate-200 scroll-mt-20">
         <div className="max-w-6xl mx-auto">
           <div className="text-center max-w-2xl mx-auto mb-10">
             <span className="text-xs font-bold uppercase tracking-wider text-blue-700">

@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://municipal-smarttrack.onrender.com/sitemap.xml
