@@ -94,9 +94,9 @@ export const Header: React.FC<HeaderProps> = ({
 
   return (
     <header className="sticky top-0 z-30 bg-[#0B2545] text-white border-b border-[#134074] shadow-sm select-none">
-      <div className="px-4 py-2.5 flex items-center justify-between gap-4">
+      <div className="px-2 sm:px-4 py-2.5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 sm:gap-4">
         {/* Left: Brand & Mobile Sidebar Toggle */}
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
           <button
             onClick={onToggleSidebar}
             className="p-1.5 rounded-lg text-slate-200 hover:text-white hover:bg-[#134074] transition-colors focus:outline-none focus:ring-2 focus:ring-blue-400"
@@ -107,7 +107,7 @@ export const Header: React.FC<HeaderProps> = ({
 
           <button
             onClick={() => onNavigate('dashboard')}
-            className="flex items-center gap-2.5 text-left group cursor-pointer focus:outline-none"
+            className="flex items-center gap-2 sm:gap-2.5 text-left group cursor-pointer focus:outline-none min-w-0"
           >
             {/* AMC Official Emblem Motif */}
             <div className="w-9 h-9 rounded-lg bg-[#134074] border border-blue-400/40 flex items-center justify-center font-bold text-white shadow-sm flex-shrink-0">
@@ -122,7 +122,7 @@ export const Header: React.FC<HeaderProps> = ({
                   SIH PS000020
                 </span>
               </div>
-              <div className="text-[11px] text-slate-300 line-clamp-1">
+              <div className="hidden sm:block text-[11px] text-slate-300 line-clamp-1">
                 {t.orgName}
               </div>
             </div>
@@ -163,7 +163,7 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
 
         {/* Right: Language Selector, Notifications, User Profile */}
-        <div className="flex items-center gap-2 sm:gap-3">
+        <div className="w-full sm:w-auto flex items-center justify-between sm:justify-end gap-2 sm:gap-3 shrink-0">
           {/* Mobile Persona Switcher Dropdown */}
           <div className="relative lg:hidden" ref={demoRef}>
             <button
@@ -178,7 +178,7 @@ export const Header: React.FC<HeaderProps> = ({
             </button>
 
             {showDemoMenu && (
-              <div className="absolute right-0 mt-2 w-64 bg-white rounded-lg shadow-xl border border-slate-200 text-slate-800 z-50 p-2 text-xs">
+              <div className="absolute left-0 right-auto mt-2 w-64 max-w- [calc(100vw-1rem)] bg-white rounded-lg shadow-xl border border-slate-200 text-slate-800 z-50 p-2 text-xs">
                 <div className="font-semibold text-slate-500 pb-1 border-b border-slate-100 mb-1 px-2">
                   Switch Demo Persona:
                 </div>

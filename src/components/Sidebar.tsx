@@ -59,10 +59,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   return (
     <aside
-      className={`relative bg-[#0B2545] border-r border-[#134074] text-slate-200 transition-all duration-300 flex flex-col z-20 ${
-        collapsed ? 'w-16' : 'w-64'
-      }`}
-    >
+  className={`
+    fixed inset-y-0 left-0 z-50
+    w-64 bg-[#0B2545] border-r border-[#134074]
+    text-slate-200 flex flex-col
+    transform transition-transform duration-300
+    md:relative md:translate-x-0 md:z-20
+    ${mobileOpen ? 'translate-x-0' : '-translate-x-full'}
+    ${collapsed ? 'md:w-16' : 'md:w-64'}
+  `}
+>
       {/* Quick Action Buttons */}
       <div className="p-3 border-b border-[#134074] space-y-2">
         <button
