@@ -1,13 +1,9 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { Html5Qrcode } from 'html5-qrcode';
 import {
   X,
   QrCode,
   Search,
-  Scan,
-  Shield,
-  Clock,
-  Building2,
-  CheckCircle2,
   AlertTriangle,
   ArrowRight
 } from 'lucide-react';
@@ -26,45 +22,152 @@ export const QRScannerModal: React.FC<QRScannerModalProps> = ({
 }) => {
   const [fileIdInput, setFileIdInput] = useState('');
   const [scanning, setScanning] = useState(false);
+  const [cameraStatus, setCameraStatus] = useState('starting');
   const [publicData, setPublicData] = useState<any | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  if (!isOpen) return null;
+  const scannerRef = useRef<Html5Qrcode | null>(null);
+  const hasScannedRef = useRef(false);
 
-  const sampleIds = ['AMC-RD-2026-0042', 'AMC-WS-2026-0089', 'AMC-TP-2026-0015', 'AMC-HL-2026-0077'];
+  const generatedId = useId();
+  const readerId = `qr-reader-${generatedId.replace(/:/g, '')}`;
 
-  const handleLookup = async (idToLook: string) => {
+  const sampleIds = [
+    'AMC-RD-2026-0042',
+    'AMC-WS-2026-0089',
+    'AMC-TP-2026-0015',
+    'AMC-HL-2026-0077'
+  ];
+
+  const handleLookup = useCallback(async (idToLook: string) => {
     const id = idToLook.trim();
+
     if (!id) return;
 
     setError(null);
     setScanning(true);
     setPublicData(null);
 
-    // Simulate camera scan delay
-    setTimeout(async () => {
-      try {
-        const res = await api.getPublicTracking(id);
-        setPublicData(res);
-      } catch (err: any) {
-        setError(err.message || `File ${id} not found in municipal registry`);
-      } finally {
-        setScanning(false);
+    try {
+      const res = await api.getPublicTracking(id);
+      setPublicData(res);
+    } catch (err: any) {
+      setError(err.message || `File ${id} not found in municipal registry`);
+    } finally {
+      setScanning(false);
+    }
+  }, []);
+
+  // Automatically start the camera when the scanner modal opens.
+  useEffect(() => {
+    if (!isOpen) return;
+
+    let cancelled = false;
+    let started = false;
+
+    hasScannedRef.current = false;
+    setCameraStatus('starting');
+    setError(null);
+
+    const scanner = new Html5Qrcode(readerId);
+    scannerRef.current = scanner;
+
+    scanner.start(
+      { facingMode: 'environment' },
+      {
+        fps: 10,
+        qrbox: { width: 220, height: 220 },
+        aspectRatio: 1
+      },
+      async (decodedText) => {
+        if (hasScannedRef.current) return;
+
+        hasScannedRef.current = true;
+
+        // Extract docket ID from either a QR URL or plain QR text.
+        const match = decodedText.match(/AMC-[A-Z]{2}-\d{4}-\d{4}/i);
+        const docketId = match ? match[0].toUpperCase() : decodedText.trim();
+
+        setFileIdInput(docketId);
+        setCameraStatus('scanned');
+
+        try {
+          if (started) {
+            await scanner.stop();
+          }
+        } catch {
+          // Continue with docket lookup even if camera stopping fails.
+        }
+
+        try {
+          scanner.clear();
+        } catch {
+          // The scanner may already have been cleared.
+        }
+
+        if (scannerRef.current === scanner) {
+          scannerRef.current = null;
+        }
+
+        if (!cancelled) {
+          handleLookup(docketId);
+        }
+      },
+      () => {
+        // QR not detected in this frame; continue scanning.
       }
-    }, 500);
-  };
+    )
+      .then(() => {
+        started = true;
+
+        if (cancelled) {
+          scanner.stop().then(() => scanner.clear()).catch(() => {});
+          return;
+        }
+
+        setCameraStatus('ready');
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setCameraStatus('error');
+          setError(
+            'Camera could not be opened. Please allow camera permission in your browser and try again.'
+          );
+        }
+
+        console.error('QR camera error:', err);
+      });
+
+    return () => {
+      cancelled = true;
+
+      if (scannerRef.current === scanner) {
+        scannerRef.current = null;
+      }
+
+      if (started) {
+        scanner.stop().then(() => scanner.clear()).catch(() => {});
+      }
+    };
+  }, [isOpen, readerId, handleLookup]);
+
+  if (!isOpen) return null;
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
       <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-lg overflow-hidden my-6">
+
         {/* Header */}
         <div className="bg-[#0B2545] text-white px-6 py-4 flex items-center justify-between border-b border-[#134074]">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center text-amber-300">
               <QrCode className="w-4 h-4" />
             </div>
+
             <div>
-              <h2 className="font-bold text-base tracking-tight">QR Code Docket Scanner</h2>
+              <h2 className="font-bold text-base tracking-tight">
+                QR Code Docket Scanner
+              </h2>
               <div className="text-[11px] text-blue-200">
                 Ahmedabad Municipal Corporation • File Tracking Service
               </div>
@@ -80,38 +183,23 @@ export const QRScannerModal: React.FC<QRScannerModalProps> = ({
         </div>
 
         <div className="p-6 space-y-5">
-          {/* Virtual Scanner Viewfinder */}
-          <div className="relative bg-slate-950 rounded-xl p-6 text-center text-white overflow-hidden border border-slate-800 flex flex-col items-center justify-center min-h-[160px]">
-            {/* Viewfinder crosshairs */}
-            <div className="absolute inset-4 border border-blue-400/40 rounded-lg pointer-events-none flex flex-col justify-between">
-              <div className="flex justify-between p-1">
-                <span className="w-4 h-4 border-t-2 border-l-2 border-amber-400" />
-                <span className="w-4 h-4 border-t-2 border-r-2 border-amber-400" />
-              </div>
-              <div className="flex justify-between p-1">
-                <span className="w-4 h-4 border-b-2 border-l-2 border-amber-400" />
-                <span className="w-4 h-4 border-b-2 border-r-2 border-amber-400" />
-              </div>
-            </div>
 
-            {scanning ? (
-              <div className="space-y-2 relative z-10">
-                <div className="w-8 h-8 border-2 border-amber-400 border-t-transparent rounded-full animate-spin mx-auto" />
-                <div className="text-xs text-amber-300 font-mono tracking-wider">
-                  DECODING MUNICIPAL QR PAYLOAD...
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-2 relative z-10">
-                <Scan className="w-8 h-8 text-blue-400 mx-auto animate-pulse" />
-                <div className="text-xs text-slate-300">
-                  Align camera with file docket QR sticker or enter Docket ID below
-                </div>
-              </div>
-            )}
+          {/* Live Camera Scanner */}
+          <div className="bg-slate-950 rounded-xl p-3 border border-slate-800">
+            <div
+              id={readerId}
+              className="w-full overflow-hidden rounded-lg"
+            />
+
+            <div className="text-center text-xs text-slate-300 mt-3">
+              {cameraStatus === 'starting' && 'Starting camera...'}
+              {cameraStatus === 'ready' && 'Align the camera with the docket QR code'}
+              {cameraStatus === 'scanned' && 'QR code detected! Looking up docket...'}
+              {cameraStatus === 'error' && 'Camera unavailable'}
+            </div>
           </div>
 
-          {/* Manual Entry or Sample Quick-Click */}
+          {/* Manual Docket ID Entry */}
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -121,6 +209,7 @@ export const QRScannerModal: React.FC<QRScannerModalProps> = ({
           >
             <div className="relative flex-1">
               <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+
               <input
                 type="text"
                 value={fileIdInput}
@@ -129,20 +218,22 @@ export const QRScannerModal: React.FC<QRScannerModalProps> = ({
                 className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs font-mono text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
             </div>
+
             <button
               type="submit"
               disabled={scanning}
               className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs rounded-lg transition-colors cursor-pointer disabled:opacity-50"
             >
-              Scan / Lookup
+              {scanning ? 'Searching...' : 'Scan / Lookup'}
             </button>
           </form>
 
-          {/* Sample Dockets for SIH Demo Evaluation */}
+          {/* Sample Dockets */}
           <div className="space-y-1.5">
             <span className="text-[11px] font-semibold text-slate-500">
               Quick Test Sample Dockets:
             </span>
+
             <div className="flex flex-wrap gap-1.5">
               {sampleIds.map((id) => (
                 <button
@@ -160,6 +251,7 @@ export const QRScannerModal: React.FC<QRScannerModalProps> = ({
             </div>
           </div>
 
+          {/* Error */}
           {error && (
             <div className="p-3 bg-rose-50 border border-rose-200 text-rose-700 text-xs rounded-lg flex items-start gap-2">
               <AlertTriangle className="w-4 h-4 flex-shrink-0 mt-0.5" />
@@ -167,23 +259,28 @@ export const QRScannerModal: React.FC<QRScannerModalProps> = ({
             </div>
           )}
 
-          {/* Public Tracking Result Card */}
+          {/* Public Tracking Result */}
           {publicData && (
-            <div className="bg-slate-50 rounded-xl p-4 border border-slate-200 text-xs space-y-3 animate-in fade-in duration-200">
+            <div className="bg-slate-50 rounded-xl p-4 border border-slate-200 text-xs space-y-3">
               <div className="flex items-center justify-between pb-2 border-b border-slate-200">
                 <div>
                   <span className="font-mono font-bold text-sm text-blue-900">
                     {publicData.id}
                   </span>
-                  <div className="text-[10px] text-slate-500">{publicData.departmentName} · {publicData.wardName}</div>
+                  <div className="text-[10px] text-slate-500">
+                    {publicData.departmentName} · {publicData.wardName}
+                  </div>
                 </div>
+
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-800">
                   {publicData.stageName}
                 </span>
               </div>
 
               <div>
-                <span className="font-semibold text-slate-800">{publicData.title}</span>
+                <span className="font-semibold text-slate-800">
+                  {publicData.title}
+                </span>
               </div>
 
               <div className="grid grid-cols-2 gap-2 text-[11px]">
@@ -193,6 +290,7 @@ export const QRScannerModal: React.FC<QRScannerModalProps> = ({
                     {new Date(publicData.submissionDate).toLocaleDateString()}
                   </div>
                 </div>
+
                 <div>
                   <span className="text-slate-400">Target SLA:</span>
                   <div className="font-mono text-slate-700">
@@ -205,6 +303,7 @@ export const QRScannerModal: React.FC<QRScannerModalProps> = ({
                 <span className="text-[10px] text-slate-400">
                   Citizen Public Milestone View (Safeguarded)
                 </span>
+
                 <button
                   onClick={() => {
                     onClose();
