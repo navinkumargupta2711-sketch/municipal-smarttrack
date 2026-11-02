@@ -1,13 +1,7 @@
 import express, { Request, Response } from 'express';
-import fs from 'fs';
-import path from 'path';
-import { fileURLToPath } from 'url';
 import QRCode from 'qrcode';
 import { db } from './db.js';
 import { User, UserRole } from './types.js';
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
 
 export const apiRouter = express.Router();
 
@@ -718,18 +712,5 @@ apiRouter.get('/reports/export-csv', requireAuth, (_req: Request, res: Response)
 apiRouter.post('/demo/reset', requireAuth, requireAdmin, (_req: Request, res: Response) => {
   db.resetDemoData();
   res.json({ success: true, message: 'Municipal SmartTrack demo dataset reset successfully' });
-});
-
-// ----------------------------------------------------
-// PROJECT ZIP DOWNLOAD ENDPOINT
-// ----------------------------------------------------
-apiRouter.get('/download-project-zip', (_req: Request, res: Response) => {
-  const zipPath = path.resolve(__dirname, '../public/municipal-smarttrack.zip');
-  if (fs.existsSync(zipPath)) {
-    res.setHeader('Content-Type', 'application/zip');
-    res.setHeader('Content-Disposition', 'attachment; filename=municipal-smarttrack-complete.zip');
-    return res.download(zipPath, 'municipal-smarttrack-complete.zip');
-  }
-  return res.status(404).json({ error: 'Project zip file not found' });
 });
 

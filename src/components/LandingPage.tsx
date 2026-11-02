@@ -12,8 +12,7 @@ import {
   Users2,
   ChevronRight,
   Scale,
-  Sparkles,
-  Download
+  Sparkles
 } from 'lucide-react';
 import { useAuth, DEMO_USERS } from '../context/AuthContext.js';
 
@@ -74,7 +73,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp, onOpenQRSc
             <span className="text-slate-200">Ahmedabad Municipal Corporation (AMC)</span>
           </div>
           <div className="flex items-center gap-4 text-slate-300">
-            <span>Smart India Hackathon • Problem Statement PS000020</span>
+            <span>Seva First Innovation Challenge • Problem Statement PS000020</span>
             <span className="hidden sm:inline bg-blue-900/80 px-2 py-0.5 rounded text-[11px] text-blue-200 border border-blue-700">
               Smart Cities & Urban Governance
             </span>
@@ -120,15 +119,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp, onOpenQRSc
                 <span>Track via QR Code</span>
               </button>
 
-              <a
-                href="/api/download-project-zip"
-                download="municipal-smarttrack-complete.zip"
-                className="bg-emerald-600 hover:bg-emerald-500 text-white font-medium text-sm px-5 py-3 rounded-xl border border-emerald-400/40 hover:border-emerald-300 transition-all flex items-center gap-2 shadow-md cursor-pointer"
-                title="Download entire source code ZIP for local VS Code execution"
-              >
-                <Download className="w-4 h-4 text-amber-300" />
-                <span>Download Source ZIP</span>
-              </a>
             </div>
           </div>
 

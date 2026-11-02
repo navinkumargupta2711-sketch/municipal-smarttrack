@@ -11,8 +11,7 @@ import {
   X,
   AlertTriangle,
   Clock,
-  FileText,
-  Download
+  FileText
 } from 'lucide-react';
 import { useAuth, DEMO_USERS } from '../context/AuthContext.js';
 import { SupportedLanguage } from '../translations.js';
@@ -222,17 +221,6 @@ export const Header: React.FC<HeaderProps> = ({
               </button>
             ))}
           </div>
-
-          {/* Download Project ZIP Button */}
-          <a
-            href="/api/download-project-zip"
-            download="municipal-smarttrack-complete.zip"
-            className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-700/80 hover:bg-emerald-600 text-white text-xs font-semibold border border-emerald-500/50 transition-colors shadow-xs"
-            title="Download complete project source code ZIP for local VS Code execution"
-          >
-            <Download className="w-3.5 h-3.5 text-amber-300" />
-            <span>Download ZIP</span>
-          </a>
 
           {/* Notification Center */}
           <div className="relative" ref={notifRef}>
