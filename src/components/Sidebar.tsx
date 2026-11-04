@@ -133,7 +133,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
         {!collapsed && (
           <div className="text-[10px] text-slate-400 truncate">
             <div>AMC Civic Engine v2.4</div>
-            <div className="text-amber-300 font-mono">PS000020 Mode</div>
           </div>
         )}
         <button

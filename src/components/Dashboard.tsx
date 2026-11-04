@@ -359,16 +359,35 @@ if (error || !stats) {
             {/* Custom Interactive SVG Donut */}
             <div className="flex flex-col sm:flex-row items-center justify-center gap-6 py-2">
               <div className="relative w-36 h-36 flex-shrink-0">
-                <svg viewBox="0 0 100 100" className="w-full h-full transform -rotate-90">
-                  {pieSlices.map((slice, i) => (
-                    <path
-                      key={i}
-                      d={slice.pathData}
-                      fill={slice.color}
-                      className="transition-opacity hover:opacity-80 cursor-pointer"
-                    />
-                  ))}
-                  {/* Donut Center Hole */}
+                <svg viewBox="0 0 100 100" className="w-full h-full">
+                  <defs>
+                    <filter id="workflow-donut-shadow" x="-20%" y="-20%" width="140%" height="150%">
+                      <feDropShadow dx="0" dy="2" stdDeviation="1.5" floodColor="#0f172a" floodOpacity="0.2" />
+                    </filter>
+                    <filter id="workflow-donut-depth">
+                      <feComponentTransfer>
+                        <feFuncR type="linear" slope="0.58" />
+                        <feFuncG type="linear" slope="0.58" />
+                        <feFuncB type="linear" slope="0.58" />
+                      </feComponentTransfer>
+                    </filter>
+                  </defs>
+                  <g aria-hidden="true" filter="url(#workflow-donut-depth)" transform="translate(0 7) rotate(-90 50 50)">
+                    {pieSlices.map((slice, i) => (
+                      <path key={`depth-${i}`} d={slice.pathData} fill={slice.color} />
+                    ))}
+                  </g>
+                  <circle cx="50" cy="57" r="24" fill="#94a3b8" aria-hidden="true" />
+                  <g filter="url(#workflow-donut-shadow)" transform="rotate(-90 50 50)">
+                    {pieSlices.map((slice, i) => (
+                      <path
+                        key={i}
+                        d={slice.pathData}
+                        fill={slice.color}
+                        className="transition-opacity hover:opacity-80 cursor-pointer"
+                      />
+                    ))}
+                  </g>
                   <circle cx="50" cy="50" r="24" fill="#ffffff" />
                 </svg>
                 <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
