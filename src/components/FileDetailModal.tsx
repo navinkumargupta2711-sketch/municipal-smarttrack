@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   X,
   CheckCircle2,
@@ -19,17 +19,28 @@ import {
   ArrowRight,
   Sparkles,
   Download,
-  Share2
+  Share2,
+  AlertCircle
 } from 'lucide-react';
 import {
   ApprovalHistoryItem,
   FileComment,
+  FORWARD_REASONS,
+  ForwardReason,
   MovementHistoryItem,
   MunicipalFile,
   User
 } from '../types.js';
 import { useAuth } from '../context/AuthContext.js';
 import { api } from '../api.js';
+
+const WORKFLOW_STAGE_NAMES = [
+  'File Registration & Inward Stamp',
+  'Officer Technical & Scrutiny Review',
+  'Department Head Sanction',
+  'Final Administrative Approval',
+  'Approved / Work Order Dispatched'
+];
 
 interface FileDetailModalProps {
   fileId: string;
@@ -62,8 +73,14 @@ export const FileDetailModal: React.FC<FileDetailModalProps> = ({
   const [showReturnModal, setShowReturnModal] = useState(false);
   const [showEscalateModal, setShowEscalateModal] = useState(false);
   const [showReassignModal, setShowReassignModal] = useState(false);
+  const [showForwardModal, setShowForwardModal] = useState(false);
 
   const [remarks, setRemarks] = useState('');
+  const [forwardReason, setForwardReason] = useState<ForwardReason | ''>('');
+  const [forwardRemarks, setForwardRemarks] = useState('');
+  const [forwardError, setForwardError] = useState<string | null>(null);
+  const [workflowSuccess, setWorkflowSuccess] = useState<string | null>(null);
+  const forwardSubmissionLock = useRef(false);
   const [escalateReason, setEscalateReason] = useState('');
   const [escalateTo, setEscalateTo] = useState<'head' | 'commissioner'>('head');
   const [newOfficerId, setNewOfficerId] = useState('');
@@ -98,7 +115,15 @@ export const FileDetailModal: React.FC<FileDetailModalProps> = ({
   if (!isOpen) return null;
 
   const handleApprove = async () => {
-    if (!window.confirm('Confirm approval: Advance docket to the next approval stage?')) return;
+    if (data && data.file.currentStage >= 4 && user?.role !== 'admin') {
+      window.alert('Unauthorized: Only the System Admin can issue final sanction.');
+      return;
+    }
+
+    const confirmationMessage = data !== null && data.file.currentStage >= 4
+      ? 'Confirm final sanction: Approve this docket and issue the sanction order?'
+      : 'Confirm approval: Advance docket to the next approval stage?';
+    if (!window.confirm(confirmationMessage)) return;
     setActionLoading(true);
     try {
       await api.updateFileWorkflow(fileId, 'approve', remarks || 'Approved by authorized officer');
@@ -112,16 +137,54 @@ export const FileDetailModal: React.FC<FileDetailModalProps> = ({
     }
   };
 
-  const handleForward = async () => {
+  const openForwardModal = () => {
+    setForwardReason('');
+    setForwardRemarks('');
+    setForwardError(null);
+    setWorkflowSuccess(null);
+    setShowForwardModal(true);
+  };
+
+  const handleForwardSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (forwardSubmissionLock.current) return;
+    if (!data) return;
+
+    const currentStage = data.file.currentStage;
+    if (!Number.isInteger(currentStage) || currentStage < 1 || currentStage >= 4) {
+      setForwardError('This docket has no valid next workflow stage.');
+      return;
+    }
+    if (!forwardReason) {
+      setForwardError('Select a reason for forwarding this docket.');
+      return;
+    }
+    if (forwardReason === 'Other' && !forwardRemarks.trim()) {
+      setForwardError('Please enter remarks when the forwarding reason is Other.');
+      return;
+    }
+
+    forwardSubmissionLock.current = true;
     setActionLoading(true);
+    setForwardError(null);
     try {
-      await api.updateFileWorkflow(fileId, 'forward', remarks || 'Forwarded to subsequent scrutiny desk');
-      setRemarks('');
+      const result = await api.updateFileWorkflow(
+        fileId,
+        'forward',
+        forwardRemarks.trim(),
+        undefined,
+        forwardReason
+      );
+      setShowForwardModal(false);
+      setWorkflowSuccess(result.message);
+      setForwardReason('');
+      setForwardRemarks('');
       await fetchFileDetails();
       onRefresh();
     } catch (err: any) {
-      alert(err.message || 'Error forwarding file');
+      setForwardError(err.message || 'Unable to forward this docket. Please try again.');
     } finally {
+      forwardSubmissionLock.current = false;
       setActionLoading(false);
     }
   };
@@ -238,6 +301,12 @@ export const FileDetailModal: React.FC<FileDetailModalProps> = ({
 
   const { file, approvalHistory, movementHistory, comments } = data;
   const isOverdue = new Date(file.deadlineDate) < new Date() && !['approved', 'rejected'].includes(file.status);
+  const isSystemAdmin = user?.role === 'admin';
+  const isFinalSanctionStage = file.currentStage >= 4;
+  const hasNextWorkflowStage = Number.isInteger(file.currentStage) && file.currentStage >= 1 && file.currentStage < 4;
+  const nextWorkflowStageName = hasNextWorkflowStage
+    ? WORKFLOW_STAGE_NAMES[file.currentStage]
+    : null;
 
   // Determine user permission to approve/reject
   const canApprove =
@@ -468,6 +537,12 @@ export const FileDetailModal: React.FC<FileDetailModalProps> = ({
                   </span>
                 </div>
 
+                {workflowSuccess && (
+                  <div role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800">
+                    {workflowSuccess}
+                  </div>
+                )}
+
                 {file.status === 'approved' ? (
                   <div className="p-4 rounded-lg bg-emerald-50 border border-emerald-300 text-emerald-800 text-xs font-semibold flex items-center gap-2">
                     <CheckCircle2 className="w-5 h-5 text-emerald-600" />
@@ -482,8 +557,9 @@ export const FileDetailModal: React.FC<FileDetailModalProps> = ({
                   <div className="flex flex-wrap items-center gap-2.5 pt-1">
                     {/* Forward to Next Stage */}
                     <button
-                      onClick={handleForward}
-                      disabled={actionLoading}
+                      onClick={openForwardModal}
+                      disabled={actionLoading || !hasNextWorkflowStage}
+                      title={!hasNextWorkflowStage ? 'This docket has no valid next workflow stage' : undefined}
                       className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs rounded-lg shadow-xs flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
                     >
                       <Send className="w-3.5 h-3.5" />
@@ -491,14 +567,18 @@ export const FileDetailModal: React.FC<FileDetailModalProps> = ({
                     </button>
 
                     {/* Approve Docket */}
-                    {canApprove && (
+                    {canApprove && (!isFinalSanctionStage || isSystemAdmin) && (
                       <button
                         onClick={handleApprove}
                         disabled={actionLoading}
                         className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs rounded-lg shadow-xs flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
                       >
                         <CheckCircle2 className="w-3.5 h-3.5" />
-                        <span>{user?.role === 'admin' ? 'Final Sanction (Commissioner)' : 'Sanction / Approve'}</span>
+                        <span>
+                          {isFinalSanctionStage && isSystemAdmin
+                            ? 'Final Sanction (Commissioner)'
+                            : 'Sanction / Approve'}
+                        </span>
                       </button>
                     )}
 
@@ -695,6 +775,26 @@ export const FileDetailModal: React.FC<FileDetailModalProps> = ({
                         <span>To: <strong className="text-slate-800">{mov.toDeptName}</strong> ({mov.toOfficerName})</span>
                       </div>
 
+                      {(mov.fromStageName || mov.toStageName) && (
+                        <div className="text-slate-600 text-[11px]">
+                          Stage: <strong className="text-slate-800">{mov.fromStageName || 'Unknown'}</strong>
+                          <span className="mx-1 text-slate-400">→</span>
+                          <strong className="text-slate-800">{mov.toStageName || 'Unknown'}</strong>
+                        </div>
+                      )}
+
+                      {mov.actorRole && (
+                        <div className="text-slate-600 text-[11px]">
+                          Actioned by: <strong className="text-slate-800">{mov.fromOfficerName}</strong> ({mov.actorRole.replace('_', ' ')})
+                        </div>
+                      )}
+
+                      {mov.reason && (
+                        <div className="text-slate-700 text-[11px]">
+                          Forwarding reason: <strong>{mov.reason}</strong>
+                        </div>
+                      )}
+
                       {mov.remarks && (
                         <div className="text-slate-700 italic pt-1 border-t border-slate-200/60 mt-1">
                           "{mov.remarks}"
@@ -836,6 +936,113 @@ export const FileDetailModal: React.FC<FileDetailModalProps> = ({
           </button>
         </div>
       </div>
+
+      {/* FORWARD CONFIRMATION MODAL */}
+      {showForwardModal && (
+        <div className="fixed inset-0 z-[70] bg-slate-950/60 flex items-center justify-center p-4">
+          <form
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="forward-modal-title"
+            onSubmit={handleForwardSubmit}
+            className="bg-white rounded-xl max-w-xl w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 space-y-4 shadow-2xl"
+          >
+            <div className="flex items-center gap-2 text-blue-800">
+              <Send className="w-5 h-5" />
+              <h2 id="forward-modal-title" className="font-bold text-sm sm:text-base">
+                Forward Docket to Next Stage
+              </h2>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">
+              <div>
+                <div className="text-slate-500">Docket ID</div>
+                <div className="font-semibold text-slate-900">{file.id}</div>
+              </div>
+              <div>
+                <div className="text-slate-500">File / Project Title</div>
+                <div className="font-semibold text-slate-900">{file.title}</div>
+              </div>
+              <div>
+                <div className="text-slate-500">Current Workflow Stage</div>
+                <div className="font-semibold text-slate-900">{file.stageName}</div>
+              </div>
+              <div>
+                <div className="text-slate-500">Next Workflow Stage</div>
+                <div className="font-semibold text-blue-800">{nextWorkflowStageName || 'Unavailable'}</div>
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="forward-reason" className="block text-xs font-semibold text-slate-700 mb-1.5">
+                Reason for Forwarding
+              </label>
+              <select
+                id="forward-reason"
+                autoFocus
+                value={forwardReason}
+                onChange={(event) => {
+                  setForwardReason(event.target.value as ForwardReason | '');
+                  setForwardError(null);
+                }}
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              >
+                <option value="">Select a forwarding reason</option>
+                {FORWARD_REASONS.map((reason) => (
+                  <option key={reason} value={reason}>{reason}</option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label htmlFor="forward-remarks" className="block text-xs font-semibold text-slate-700 mb-1.5">
+                Officer Remarks{forwardReason === 'Other' ? ' *' : ' (optional)'}
+              </label>
+              <textarea
+                id="forward-remarks"
+                rows={3}
+                value={forwardRemarks}
+                onChange={(event) => {
+                  setForwardRemarks(event.target.value);
+                  setForwardError(null);
+                }}
+                placeholder="Enter remarks or explain why this docket is being forwarded..."
+                className="w-full resize-y rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+
+            {forwardError && (
+              <div role="alert" className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{forwardError}</span>
+              </div>
+            )}
+
+            <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowForwardModal(false);
+                  setForwardReason('');
+                  setForwardRemarks('');
+                  setForwardError(null);
+                }}
+                disabled={actionLoading}
+                className="rounded-lg border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={actionLoading || !hasNextWorkflowStage}
+                className="rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+              >
+                {actionLoading ? 'Forwarding...' : 'Confirm & Forward'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
       {/* REJECT MODAL */}
       {showRejectModal && (

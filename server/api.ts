@@ -1,7 +1,7 @@
 import express, { Request, Response } from 'express';
 import QRCode from 'qrcode';
 import { db } from './db.js';
-import { User, UserRole } from './types.js';
+import { FORWARD_REASONS, User, UserRole } from './types.js';
 
 export const apiRouter = express.Router();
 
@@ -286,7 +286,7 @@ apiRouter.get('/files/:id', requireAuth, (req: Request, res: Response) => {
 
 apiRouter.post('/files/:id/action', requireAuth, (req: Request, res: Response) => {
   const user = (req as any).user as User;
-  const { action, remarks, forwardToOfficerId } = req.body;
+  const { action, remarks, forwardToOfficerId, forwardReason } = req.body;
 
   if (!action || !['approve', 'reject', 'return', 'forward'].includes(action)) {
     return res.status(400).json({ error: 'Valid action required: approve, reject, return, or forward' });
@@ -301,10 +301,29 @@ apiRouter.post('/files/:id/action', requireAuth, (req: Request, res: Response) =
     return res.status(404).json({ error: 'File not found' });
   }
 
+  if (action === 'forward') {
+    if (!FORWARD_REASONS.includes(forwardReason)) {
+      return res.status(400).json({ error: 'Select a valid reason for forwarding this docket' });
+    }
+    if (forwardReason === 'Other' && (typeof remarks !== 'string' || !remarks.trim())) {
+      return res.status(400).json({ error: 'Officer remarks are required when the forwarding reason is Other' });
+    }
+    if (!Number.isInteger(file.currentStage) || file.currentStage < 1 || file.currentStage >= 4) {
+      return res.status(400).json({ error: 'This docket has no valid next workflow stage' });
+    }
+  }
+
+  if (action === 'approve' && file.currentStage >= 4 && user.role !== 'admin') {
+    return res.status(403).json({
+      error: 'Unauthorized: Only the System Admin can issue final sanction'
+    });
+  }
+
   // Check role permissions:
-  // - Admin: can approve, reject, return, or forward any file
-  // - Dept Head: can approve, reject, return, or forward files in their department
-  // - Officer: can forward or return assigned files, but final approval is reserved for Dept Head / Admin
+  // - Admin: can approve, reject, return, or forward any file, including final sanction
+  // - Dept Head: can approve, reject, return, or forward files in their department, except final sanction
+  // - Officer: can forward or return assigned files, with approval limited to earlier stages
+  // - Final sanction is restricted to System Admin
   if (user.role === 'officer') {
     if (file.assignedOfficerId !== user.id && file.departmentId !== user.departmentId) {
       return res.status(403).json({ error: 'Permission denied: You are not assigned to this file' });
@@ -319,7 +338,7 @@ apiRouter.post('/files/:id/action', requireAuth, (req: Request, res: Response) =
   }
 
   try {
-    const result = db.updateFileWorkflow(req.params.id, action, user, remarks, forwardToOfficerId);
+    const result = db.updateFileWorkflow(req.params.id, action, user, remarks, forwardToOfficerId, forwardReason);
     res.json(result);
   } catch (err: any) {
     res.status(500).json({ error: err.message });

@@ -4,6 +4,7 @@ import {
   DashboardStats,
   Department,
   FileComment,
+  ForwardReason,
   MovementHistoryItem,
   MunicipalFile,
   NotificationItem,
@@ -162,11 +163,12 @@ export const api = {
     fileId: string,
     action: 'approve' | 'reject' | 'return' | 'forward',
     remarks: string,
-    forwardToOfficerId?: string
+    forwardToOfficerId?: string,
+    forwardReason?: ForwardReason
   ): Promise<{ file: MunicipalFile; message: string }> {
     return request(`/api/files/${fileId}/action`, {
       method: 'POST',
-      body: JSON.stringify({ action, remarks, forwardToOfficerId })
+      body: JSON.stringify({ action, remarks, forwardToOfficerId, forwardReason })
     });
   },
 

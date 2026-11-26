@@ -49,6 +49,17 @@ export type FileStatus =
 
 export type EscalationStatus = 'normal' | 'escalated_head' | 'escalated_commissioner';
 
+export const FORWARD_REASONS = [
+  'Technical Scrutiny Completed',
+  'Documents Verified',
+  'No Issues Found',
+  'Approval Recommended',
+  'Inspection Completed',
+  'Other'
+] as const;
+
+export type ForwardReason = typeof FORWARD_REASONS[number];
+
 export interface DelayAnalysis {
   riskScore: number;
   riskCategory: 'low' | 'medium' | 'high';
@@ -117,6 +128,10 @@ export interface MovementHistoryItem {
   action: string;
   remarks: string;
   timestamp: string;
+  actorRole?: UserRole;
+  reason?: ForwardReason;
+  fromStageName?: string;
+  toStageName?: string;
 }
 
 export interface FileComment {

@@ -7,6 +7,8 @@ import {
   Department,
   EscalationRecord,
   FileComment,
+  FORWARD_REASONS,
+  ForwardReason,
   MunicipalFile,
   MovementHistoryItem,
   NotificationItem,
@@ -1401,14 +1403,32 @@ class DatabaseManager {
     action: 'approve' | 'reject' | 'return' | 'forward',
     actor: User,
     remarks: string,
-    forwardToOfficerId?: string
+    forwardToOfficerId?: string,
+    forwardReason?: ForwardReason
   ): { file: MunicipalFile; message: string } {
     const file = this.getFileById(fileId);
     if (!file) {
       throw new Error(`File ${fileId} not found`);
     }
 
+    if (action === 'approve' && file.currentStage >= 4 && actor.role !== 'admin') {
+      throw new Error('Unauthorized: Only the System Admin can issue final sanction');
+    }
+
+    if (action === 'forward') {
+      if (!Number.isInteger(file.currentStage) || file.currentStage < 1 || file.currentStage >= 4) {
+        throw new Error('This docket has no valid next workflow stage');
+      }
+      if (!forwardReason || !FORWARD_REASONS.includes(forwardReason)) {
+        throw new Error('Select a valid reason for forwarding this docket');
+      }
+      if (forwardReason === 'Other' && (typeof remarks !== 'string' || !remarks.trim())) {
+        throw new Error('Officer remarks are required when the forwarding reason is Other');
+      }
+    }
+
     const previousStatus = file.status;
+    const previousStageName = file.stageName;
     let nextStage = file.currentStage;
     let nextStatus = file.status;
     let stageName = file.stageName;
@@ -1422,13 +1442,11 @@ class DatabaseManager {
     };
 
     if (action === 'forward') {
-      if (file.currentStage < 4) {
-        nextStage = file.currentStage + 1;
-        if (nextStage === 2) nextStatus = 'under_review';
-        if (nextStage === 3) nextStatus = 'pending_head_approval';
-        if (nextStage === 4) nextStatus = 'pending_admin_approval';
-        stageName = STAGE_NAMES[nextStage];
-      }
+      nextStage = file.currentStage + 1;
+      if (nextStage === 2) nextStatus = 'under_review';
+      if (nextStage === 3) nextStatus = 'pending_head_approval';
+      if (nextStage === 4) nextStatus = 'pending_admin_approval';
+      stageName = STAGE_NAMES[nextStage];
     } else if (action === 'approve') {
       if (file.currentStage >= 3 && actor.role === 'department_head') {
         // Head approval moves to Stage 4 (Commissioner / Admin)
@@ -1473,6 +1491,13 @@ class DatabaseManager {
     // Recalculate predictive risk after workflow progression
     this.recalculateFileRisk(file);
 
+    const forwardingRemarks = action === 'forward' && typeof remarks === 'string'
+      ? remarks.trim()
+      : remarks;
+    const auditRemarks = action === 'forward'
+      ? `Forwarding reason: ${forwardReason}${forwardingRemarks ? `\nOfficer remarks: ${forwardingRemarks}` : ''}`
+      : remarks || `Workflow status updated to ${nextStatus}`;
+
     // Approval history record
     this.data.approvalHistory.push({
       id: `appr-${Date.now()}`,
@@ -1483,7 +1508,9 @@ class DatabaseManager {
       actorId: actor.id,
       actorName: actor.name,
       actorRole: actor.role,
-      remarks: remarks || `Action: ${action.toUpperCase()} performed by ${actor.name}`,
+      remarks: action === 'forward'
+        ? auditRemarks
+        : remarks || `Action: ${action.toUpperCase()} performed by ${actor.name}`,
       timestamp: new Date().toISOString()
     });
 
@@ -1499,9 +1526,13 @@ class DatabaseManager {
       fromOfficerName: actor.name,
       toOfficerId: file.assignedOfficerId,
       toOfficerName: file.assignedOfficerName,
-      action: `Workflow: ${action.toUpperCase()}`,
-      remarks: remarks || `Progressed to ${stageName}`,
-      timestamp: new Date().toISOString()
+      action: action === 'forward' ? 'Forwarded to Next Stage' : `Workflow: ${action.toUpperCase()}`,
+      remarks: action === 'forward' ? forwardingRemarks : remarks || `Progressed to ${stageName}`,
+      timestamp: new Date().toISOString(),
+      actorRole: action === 'forward' ? actor.role : undefined,
+      reason: action === 'forward' ? forwardReason : undefined,
+      fromStageName: action === 'forward' ? previousStageName : undefined,
+      toStageName: action === 'forward' ? stageName : undefined
     });
 
     // Append-only audit record
@@ -1513,7 +1544,7 @@ class DatabaseManager {
       fileId: file.id,
       previousStatus,
       newStatus: nextStatus,
-      remarks: remarks || `Workflow status updated to ${nextStatus}`,
+      remarks: auditRemarks,
       ipAddress: '10.24.1.45 (AMC Official Intranet)'
     });
 

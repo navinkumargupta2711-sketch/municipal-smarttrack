@@ -155,13 +155,13 @@ if (error || !stats) {
                 : `Municipal Scrutiny Desk • ${user?.name}`}
             </span>
             <span className="text-slate-400 text-xs">·</span>
-            <span className="text-slate-500 text-xs">Live Database Synced</span>
+            <span className="text-slate-500 text-xs">Demo Data • Local JSON Store</span>
           </div>
           <h1 className="text-2xl font-bold text-slate-900 tracking-tight mt-1">
             {t.navDashboard}
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            Real-time monitoring of municipal file life-cycles, SLA compliance, and delay predictions across Ahmedabad.
+            Prototype monitoring using local demonstration records; not connected to live AMC systems.
           </p>
         </div>
 
