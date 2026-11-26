@@ -1,6 +1,6 @@
 # Municipal SmartTrack – Ahmedabad Municipal Corporation (AMC)
 ### Predictive Municipal File Tracking & Approval Management Platform
-**Smart India Hackathon (SIH) • Problem Statement PS000020**  
+**Seva first innovation challenge (sfic)• Problem Statement PS000020**  
 **Domain:** Smart Cities & Urban Governance  
 
 ---
